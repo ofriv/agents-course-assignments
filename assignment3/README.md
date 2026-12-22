@@ -117,7 +117,7 @@ ASSIGNMENT3_RUN_AGENT=1 jupyter nbconvert --to notebook --execute assignment_03.
 
 ## מגבלות ידועות
 
-- התצוגה נבדקה ב-LibreOffice ולא ב-PowerPoint. ב-Quick Look של macOS עברית מעורבת באנגלית מוצגת בסדר שגוי.
+- התצוגה נבדקה ב-LibreOffice וב-PowerPoint. ב-Quick Look של macOS עברית מעורבת באנגלית מוצגת בסדר שגוי.
 - בדיקת החיתוך מבוססת על הערכת רוחב הטקסט, ולכן נדרשת גם סקירה חזותית.
 - הבדיקות אינן מוכיחות שההסברים נכונים. התוכן נקרא ונבדק מול `references/levels.md`.
 - בשלוש הריצות עם מודל לא נדרש תיקון. לולאת התיקון נבדקה בבדיקות אוטומטיות עם מודל מדומה.

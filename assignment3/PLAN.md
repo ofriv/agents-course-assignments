@@ -37,7 +37,7 @@
 - [x] **ד. build_deck**: `add_slide` לכל תבנית, Presentation אחד, שמירה אחת, אכיפת נתיבים, תיקייה לכל סבב
 - [x] **ה. תהליך ובקרה**: `deck_agent.py`, `assignment_03.ipynb`, מגבלות, לוג ודוח לכל סבב; שלוש ריצות אמיתיות עברו
 - [x] **ו. בדיקות קבלה**: כיסוי, שלמות, התאמת קבצים, פריסה + 3 כשלים יזומים ב-`failure_demos.py`
-- [x] **ז. רינדור וסקירה**: `export_deck.py`, `final/`, וכל 22 השקופיות נסקרו ב-`reports/visual_review.md` (לא ב-PowerPoint)
+- [x] **ז. רינדור וסקירה**: `export_deck.py`, `final/`, וכל 22 השקופיות נסקרו ב-`reports/visual_review.md` וגם ב-PowerPoint
 - [x] **ח. הגשה**: README, בנייה ללא LLM בהתקנה נקייה, סריקת סודות ו-commit לכל שלב; גרסת ההגשה מסומנת בתג `assignment-3`
 
 ## מיפוי למחוון
