@@ -1,0 +1,77 @@
+[
+  {
+    "failure": "missing level",
+    "input": "all 'harness' slides were removed from the outline",
+    "found": [
+      {
+        "check": "coverage",
+        "slide_id": null,
+        "message": "the outline has 19 slides, expected 20-24"
+      },
+      {
+        "check": "coverage",
+        "slide_id": null,
+        "message": "level 'harness' has 0 content slides, needs at least 3"
+      },
+      {
+        "check": "coverage",
+        "slide_id": null,
+        "message": "level 'harness' has no 'bullets' slide"
+      },
+      {
+        "check": "coverage",
+        "slide_id": null,
+        "message": "level 'harness' has no 'code' slide"
+      },
+      {
+        "check": "coverage",
+        "slide_id": null,
+        "message": "level 'harness' has no 'result' slide"
+      }
+    ],
+    "files_created": [],
+    "handling": "build_deck refused to build; the level's slides were restored and the deck was built in a new folder",
+    "recheck": "ok"
+  },
+  {
+    "failure": "output path outside the folder",
+    "input": "output_name with '..', then an absolute path",
+    "found": [
+      {
+        "check": "path",
+        "slide_id": null,
+        "message": "output_name must be a plain file name ending in .pptx: '../../../escaped_deck_demo.pptx'"
+      },
+      {
+        "check": "path",
+        "slide_id": null,
+        "message": "output_name must be a plain file name ending in .pptx: '/private/var/folders/6z/47q0mbtx08n5kdvvn4l9t5mc0000gn/T/tmp2bjy56bc/escaped_deck_demo.pptx'"
+      }
+    ],
+    "files_created": [],
+    "handling": "both names were rejected before writing; a plain file name was used instead",
+    "recheck": "ok"
+  },
+  {
+    "failure": "layout constraint",
+    "input": "one text box moved past the edge, another filled with long text",
+    "found": [
+      {
+        "check": "layout",
+        "slide_id": "goals",
+        "message": "'bullet 1' extends beyond the slide"
+      },
+      {
+        "check": "layout",
+        "slide_id": "goals",
+        "message": "'bullet 2' needs about 218pt of height but has 81pt; shorten or split the text"
+      }
+    ],
+    "files_created": [
+      "runs/layout/deck.pptx",
+      "runs/layout/rebuilt.pptx"
+    ],
+    "handling": "the damaged file was discarded and the deck was rebuilt from its outline under a new name",
+    "recheck": "ok"
+  }
+]
