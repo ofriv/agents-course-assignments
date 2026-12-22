@@ -1,0 +1,93 @@
+[
+  {
+    "id": "lab1",
+    "title": "Lab 1: LangChain building blocks",
+    "url": "https://github.com/ed-donner/agents/blob/f940128bf4bd671159a85ff9cdecb18faebbe300/4_langchain_langgraph/1_lab1.ipynb",
+    "type": "course_lab",
+    "checked_on": "2026-12-22",
+    "license": "MIT, Copyright (c) 2025 Ed Donner"
+  },
+  {
+    "id": "lab2",
+    "title": "Lab 2: LangGraph",
+    "url": "https://github.com/ed-donner/agents/blob/f940128bf4bd671159a85ff9cdecb18faebbe300/4_langchain_langgraph/2_lab2.ipynb",
+    "type": "course_lab",
+    "checked_on": "2026-12-22",
+    "license": "MIT, Copyright (c) 2025 Ed Donner"
+  },
+  {
+    "id": "lab3",
+    "title": "Lab 3: create_agent",
+    "url": "https://github.com/ed-donner/agents/blob/f940128bf4bd671159a85ff9cdecb18faebbe300/4_langchain_langgraph/3_lab3.ipynb",
+    "type": "course_lab",
+    "checked_on": "2026-12-22",
+    "license": "MIT, Copyright (c) 2025 Ed Donner"
+  },
+  {
+    "id": "lab4",
+    "title": "Lab 4: Deep Agents",
+    "url": "https://github.com/ed-donner/agents/blob/f940128bf4bd671159a85ff9cdecb18faebbe300/4_langchain_langgraph/4_lab4.ipynb",
+    "type": "course_lab",
+    "checked_on": "2026-12-22",
+    "license": "MIT, Copyright (c) 2025 Ed Donner"
+  },
+  {
+    "id": "slide_kit",
+    "title": "slide_kit.py",
+    "url": "https://github.com/ed-donner/agents/blob/f940128bf4bd671159a85ff9cdecb18faebbe300/4_langchain_langgraph/slide_kit.py",
+    "type": "course_code",
+    "checked_on": "2026-12-22",
+    "license": "MIT, Copyright (c) 2025 Ed Donner"
+  },
+  {
+    "id": "fleet_skill",
+    "title": "fleet-slide SKILL.md",
+    "url": "https://github.com/ed-donner/agents/blob/f940128bf4bd671159a85ff9cdecb18faebbe300/4_langchain_langgraph/sandbox/skills/fleet-slide/SKILL.md",
+    "type": "course_code",
+    "checked_on": "2026-12-22",
+    "license": "MIT, Copyright (c) 2025 Ed Donner"
+  },
+  {
+    "id": "da_skills",
+    "title": "Deep Agents: Skills",
+    "url": "https://docs.langchain.com/oss/python/deepagents/skills",
+    "type": "official_docs",
+    "checked_on": "2026-12-22"
+  },
+  {
+    "id": "da_backends",
+    "title": "Deep Agents: Backends",
+    "url": "https://docs.langchain.com/oss/python/deepagents/backends",
+    "type": "official_docs",
+    "checked_on": "2026-12-22"
+  },
+  {
+    "id": "lc_agents",
+    "title": "LangChain: Agents",
+    "url": "https://docs.langchain.com/oss/python/langchain/agents",
+    "type": "official_docs",
+    "checked_on": "2026-12-22"
+  },
+  {
+    "id": "lg_graph_api",
+    "title": "LangGraph: Graph API overview",
+    "url": "https://docs.langchain.com/oss/python/langgraph/graph-api",
+    "type": "official_docs",
+    "checked_on": "2026-12-22"
+  },
+  {
+    "id": "python_pptx",
+    "title": "python-pptx documentation",
+    "url": "https://python-pptx.readthedocs.io/en/latest/",
+    "type": "official_docs",
+    "checked_on": "2026-12-22"
+  },
+  {
+    "id": "lecture5",
+    "title": "הרצאה 5: בניית סוכנים עם LangChain ו-LangGraph, ד״ר פאול אברהמי",
+    "url": null,
+    "type": "course_lecture",
+    "checked_on": "2026-12-22",
+    "locator": "הרצאה מספר 5.pptx, slides 3-4, 9-20, 26, 35, 41, 44, 58-65"
+  }
+]
