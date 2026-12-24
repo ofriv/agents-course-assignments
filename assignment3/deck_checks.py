@@ -17,15 +17,19 @@ from outline_schema import Issue, check_schema, load_brief, load_sources, valida
 HEBREW = re.compile("[א-ת]")
 EMU_PER_PT = 12700
 # Minimum font sizes in points, decided before the first full run.
-MIN_SIZE = {"title": 28, "code": 14, "footer": 12, "sources": 14}
+MIN_SIZE = {"title": 28, "code": 14, "footer": 14, "sources": 14, "edge": 14, "legend": 14}
 MIN_BODY_SIZE = 16
 # Average glyph width and line height, relative to the font size. Slightly pessimistic for Arial.
 GLYPH = {CODE_FONT: 0.6, HEBREW_FONT: 0.52}
 LINE_HEIGHT = 1.2
 
 
+CENTERED = {"node", "edge", "number"}  # Text inside diagrams and number chips.
+
+
 def _group(name):
-    return "code" if name.startswith("code") else name
+    first = name.split(" ")[0]
+    return first if first in {"code", "legend"} | CENTERED else name
 
 
 def _text_areas(shape):
@@ -71,8 +75,9 @@ def _check_text(frame, name):
         direction = (props.get("rtl"), props.get("algn")) if props is not None else (None, None)
         if code and direction != ("0", "l"):
             yield f"'{name}' must be left to right"
-        if not code and direction != ("1", "r"):
-            yield f"'{name}' must be right to left and right aligned"
+        wanted = "ctr" if _group(name) in CENTERED else "r"
+        if not code and direction != ("1", wanted):
+            yield f"'{name}' must be right to left and {'centered' if wanted == 'ctr' else 'right aligned'}"
         for run in paragraph.runs:
             if run.font.name != (CODE_FONT if code else HEBREW_FONT):
                 yield f"'{name}' uses font {run.font.name}"
@@ -111,7 +116,8 @@ def check_deck(path, slides):
         issues.append(Issue(check="file", slide_id=None,
                             message=f"the file has {len(pages)} slides, the outline has {len(slides)}"))
     for page, spec in zip(pages, slides):
-        title = next((s.text_frame.text for s in page.shapes if s.name == "title"), "")
+        # A real title placeholder is what the outline view and screen readers use.
+        title = page.shapes.title.text_frame.text if page.shapes.title is not None else ""
         if title.replace(LRM, "") != spec.title:
             issues.append(Issue(check="file", slide_id=spec.id, message=f"title in the file is {title!r}"))
         notes = page.notes_slide.notes_text_frame.text if page.has_notes_slide else ""

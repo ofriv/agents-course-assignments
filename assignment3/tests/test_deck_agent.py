@@ -47,6 +47,14 @@ def without_level():
     return outline
 
 
+class RecordingModel(ScriptedModel):
+    requests: list = []
+
+    def _generate(self, messages, *args, **kwargs):
+        self.requests.append([(m.type, str(m.content), str(getattr(m, "tool_calls", ""))) for m in messages])
+        return super()._generate(messages, *args, **kwargs)
+
+
 class AgentLoopTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -95,6 +103,26 @@ class AgentLoopTest(unittest.TestCase):
         self.assertEqual((report["status"], [r["result"] for r in report["rounds"]]), ("passed", ["failed", "ok"]), report)
         self.assertEqual(report["rounds"][1]["slides_changed"], {"added": [], "removed": [], "edited": ["goals"]})
         self.assertIn("א" * 200, (self.workspace / "runs/t1/round_0/outline.json").read_text("utf-8"))
+
+    def test_history_is_only_appended_to_across_rounds(self):
+        """Claude rejects a repair round if any earlier message differs, even in the order of tool results."""
+        def read(*paths):
+            return AIMessage("", tool_calls=[call("read_file", file_path=p, limit=1000).tool_calls[0] for p in paths])
+
+        folder = "/skills/four-levels-he-deck"
+        def many():
+            return [read("/brief.json", deck_agent.SKILL_PATH),
+                    read("/sources.json", f"{folder}/references/levels.md", f"{folder}/assets/course_catalog.py",
+                         f"{folder}/references/outline-contract.md")]
+
+        model = RecordingModel(messages=iter([
+            *many(), write(without_level(), 0), AIMessage("done"),
+            *many(), AIMessage("done"), *many(), AIMessage("done")]), profile=deck_agent.PROFILE)
+        report = deck_agent.run(model, self.workspace, run_id="t1")
+        self.assertEqual((len(report["rounds"]), report["error"]), (3, None))
+        self.assertGreater(len(model.requests[-1]), 30)
+        for before, after in zip(model.requests, model.requests[1:]):
+            self.assertEqual(after[:len(before)], before)
 
     def test_stops_after_two_repairs_with_open_issues(self):
         report = self.run_agent(read_skill(), write(without_level(), 0), AIMessage("done"),

@@ -21,6 +21,7 @@ from dotenv import load_dotenv
 from langchain.agents.middleware import (AgentMiddleware, ModelCallLimitMiddleware, ToolCallLimitMiddleware,
                                          hook_config)
 from langchain_anthropic import ChatAnthropic
+from langchain_core.messages import ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from deck_builder import make_tools, validate_file
@@ -36,6 +37,8 @@ LIMITS = {
     "build_deck_per_round": 1,
     "seconds_total": 1800,          # Checked before each model call.
 }
+# Without a known context size, deepagents shortens old tool arguments after 20 messages. See StableHistory.
+PROFILE = {"max_input_tokens": 1_000_000}
 SYSTEM_PROMPT = """\
 אתם יוצרים מצגות לימוד מתוך brief. עבדו לפי ה-Skill המתאים למשימה, וקראו אותו במלואו לפני שמתחילים.
 מותר לכתוב רק לקובץ ה-outline שנמסר במשימה. אין לכם shell, ואין להסתמך על תוצרים של ריצות קודמות.
@@ -62,7 +65,32 @@ def make_model():
     register_harness_profile(f"anthropic:{name}", HarnessProfile(
         general_purpose_subagent=GeneralPurposeSubagentProfile(enabled=False)))
     # Streaming avoids HTTP timeouts, because the outline is one long tool call.
-    return ChatAnthropic(model=name, max_tokens=64000, effort="medium", streaming=True, max_retries=2, timeout=600)
+    return ChatAnthropic(model=name, max_tokens=64000, effort="medium", streaming=True, max_retries=2, timeout=600,
+                         profile=PROFILE)
+
+
+class StableHistory(AgentMiddleware):
+    """Send tool results in the order of their calls.
+
+    Results of parallel calls can change order when a repair round reloads the conversation. The API ties
+    thinking blocks to the exact messages before them, and rejects a request whose history has changed.
+    """
+
+    def wrap_model_call(self, request, handler):
+        order = {}
+        for message in request.messages:
+            for call in getattr(message, "tool_calls", None) or ():
+                order[call["id"]] = len(order)
+        messages, results = [], []
+        for message in [*request.messages, None]:
+            if isinstance(message, ToolMessage):
+                results.append(message)
+                continue
+            messages += sorted(results, key=lambda m: order.get(m.tool_call_id, len(order)))
+            results = []
+            if message is not None:
+                messages.append(message)
+        return handler(request.override(messages=messages))
 
 
 class RunLog(AgentMiddleware):
@@ -141,6 +169,7 @@ def make_agent(model, log, run_id, workspace, limits):
                                      thread_limit=limits["model_calls_total"]),
             ToolCallLimitMiddleware(tool_name="validate_outline", run_limit=limits["validate_outline_per_round"]),
             ToolCallLimitMiddleware(tool_name="build_deck", run_limit=limits["build_deck_per_round"]),
+            StableHistory(),
             log,
         ],
         checkpointer=InMemorySaver(),

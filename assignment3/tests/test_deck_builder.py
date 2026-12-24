@@ -11,11 +11,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
 import deck_builder as builder
+import deck_kit as kit
 import outline_schema as schema
 from deck_checks import check_deck
+from deck_kit import LRM
 from outline_fixture import fullest_outline, valid_outline
 from pptx import Presentation
-from pptx.util import Pt
+from pptx.oxml.ns import qn
+from pptx.util import Inches, Pt
 
 
 class BuilderTest(unittest.TestCase):
@@ -99,7 +102,7 @@ class DeckCheckTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "deck.pptx"
         self.slides, _ = schema.check_schema(valid_outline()["slides"])
-        self.prs = builder.build_presentation(self.slides, schema.load_sources())
+        self.prs = builder.build_presentation(self.slides, schema.load_sources(), "בדיקה")
 
     def problems(self):
         self.prs.save(str(self.path))
@@ -114,6 +117,24 @@ class DeckCheckTest(unittest.TestCase):
 
     def test_good_file(self):
         self.assertEqual(self.problems(), [])
+
+    def test_titles_are_real_placeholders(self):
+        self.assertEqual([p.shapes.title.text_frame.text.replace(LRM, "") for p in self.prs.slides],
+                         [s.title for s in self.slides])
+        self.assertEqual({p.slide_layout.name for p in self.prs.slides}, {"Cover", "Content"})
+        self.assertEqual(self.prs.core_properties.title, "בדיקה")
+
+    def test_flow_arrows_are_glued_to_their_nodes(self):
+        names = {s.shape_id: s.name for s in self.prs.slides[3].shapes}
+        ends = []
+        for line in self.prs.slides[3].shapes._spTree.iter(qn("p:cNvCxnSpPr")):
+            ends.append(tuple(names[int(line.find(qn(tag)).get("id"))] for tag in ("a:stCxn", "a:endCxn")))
+        self.assertEqual(ends, [("node code", "node model"), ("node code", "node tool")])
+
+    def test_only_the_current_level_is_colored(self):
+        strip = [s.fill.fore_color.rgb for s in self.prs.slides[6].shapes
+                 if s.top == Inches(kit.BAR_H) and s.height == Inches(0.12)]
+        self.assertEqual(strip, [kit.MUTED, kit.LEVEL_COLORS[1], kit.MUTED, kit.MUTED])
 
     def test_missing_and_corrupt_file(self):
         self.assertIn("not created", check_deck(self.path, self.slides)[1][0].message)

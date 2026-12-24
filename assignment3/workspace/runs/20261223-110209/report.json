@@ -1,0 +1,40 @@
+{
+  "run_id": "20261223-110209",
+  "status": "passed",
+  "stopped_by": "checks passed",
+  "error": null,
+  "model": "claude-sonnet-5-6",
+  "limits": {
+    "repair_rounds": 2,
+    "model_calls_per_round": 30,
+    "model_calls_total": 60,
+    "validate_outline_per_round": 3,
+    "build_deck_per_round": 1,
+    "seconds_total": 1800
+  },
+  "deck": "/runs/20261223-110209/round_0/four_levels_r0.pptx",
+  "evidence": {
+    "skill_read": true,
+    "outline_written": true,
+    "build_deck_ok": true
+  },
+  "remaining_issues": [],
+  "model_calls": 17,
+  "evaluator_model_calls": 0,
+  "tokens": {
+    "input_tokens": 589091,
+    "output_tokens": 19893,
+    "cache_read": 551615
+  },
+  "seconds": 126,
+  "rounds": [
+    {
+      "round": 0,
+      "kind": "initial",
+      "issues_to_fix": [],
+      "slides_changed": null,
+      "result": "ok",
+      "issues": []
+    }
+  ]
+}

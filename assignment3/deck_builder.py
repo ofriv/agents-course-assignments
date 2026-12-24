@@ -12,11 +12,14 @@ from urllib.parse import urlsplit
 
 from langchain_core.tools import tool
 
+from pptx.enum.shapes import MSO_SHAPE
+
 import deck_kit as kit
 from deck_checks import check_deck
-from outline_schema import WORKSPACE, Issue, check_schema, load_brief, load_sources, validate_outline as find_issues
+from outline_schema import LEVELS, WORKSPACE, Issue, check_schema, load_brief, load_sources, validate_outline as find_issues
 
-LEFT, WIDTH, TOP, BOTTOM = 0.6, 12.13, 1.45, 6.85
+LEFT, WIDTH, TOP, BOTTOM = kit.MARGIN, 12.13, 1.45, 6.85
+EMU_PER_INCH = 914400
 TOPIC_LABELS = {
     "opening": "פתיחה", "building_blocks": "רמה 1: אבני בניין", "orchestration": "רמה 2: תזמור",
     "agent": "רמה 3: סוכן", "harness": "רמה 4: מסגרת עבודה לסוכן",
@@ -29,58 +32,164 @@ RESULT_LABELS = (("outcome", "תוצאה"), ("limitation", "מגבלה"),
 
 # --- Slide templates -----------------------------------------------------------------
 
+def _accent(spec):
+    return kit.LEVEL_COLORS[LEVELS.index(spec.topic)] if spec.topic in LEVELS else kit.TEAL
+
+
+def _level_strip(page, spec):
+    """The line under the title. On level slides it has four parts, and the current level is colored."""
+    if spec.topic not in LEVELS:
+        return kit.add_rect(page, 0, kit.BAR_H, kit.SLIDE_W, 0.08, kit.TEAL)
+    width = kit.SLIDE_W / len(LEVELS)
+    for i, color in enumerate(kit.LEVEL_COLORS):
+        current = LEVELS[i] == spec.topic
+        kit.add_rect(page, kit.SLIDE_W - (i + 1) * width + 0.03, kit.BAR_H, width - 0.06, 0.12,
+                     color if current else kit.MUTED)
+
+
 def _title(page, spec, sources):
-    kit.add_rect(page, 0, 0, kit.SLIDE_W, kit.SLIDE_H, kit.NAVY)
-    kit.add_rect(page, LEFT + WIDTH - 2.5, 4.15, 2.5, 0.06, kit.TEAL)
-    kit.add_text(page, LEFT, 2.3, WIDTH, 1.7, spec.title, 42, color=kit.WHITE, bold=True, name="title", middle=True)
-    kit.add_text(page, LEFT, 4.4, WIDTH, 1.0, spec.subtitle, 24, color=kit.WHITE, name="subtitle")
+    kit.add_subtitle(page, spec.subtitle)
+    width = 1.3
+    for i, color in enumerate(kit.LEVEL_COLORS):  # One bar per level, from right to left.
+        kit.add_rect(page, LEFT + WIDTH - 0.1 - (i + 1) * width - i * 0.1, 3.9, width, 0.1, kit.tint(color, 0.35))
 
 
 def _bullets(page, spec, sources):
+    if spec.flow:
+        return _bullets_with_flow(page, spec)
     step = min((BOTTOM - TOP) / len(spec.bullets), 1.25)
+    numbered, chip = spec.topic == "opening", 0.5
     for i, line in enumerate(spec.bullets):
         top = TOP + i * step
-        kit.add_rect(page, LEFT, top, WIDTH, step - 0.12, kit.CODE_BG)
-        kit.add_rect(page, LEFT + WIDTH - 0.09, top, 0.09, step - 0.12, kit.TEAL)
-        kit.add_text(page, LEFT, top, WIDTH - 0.2, step - 0.12, line, 22, name=f"bullet {i + 1}", middle=True)
+        if numbered:
+            kit.add_label(page, MSO_SHAPE.OVAL, LEFT + WIDTH - chip, top + (step - chip) / 2, chip, chip, str(i + 1),
+                          18, kit.WHITE, fill=kit.TEAL, name=f"number {i + 1}")
+        else:
+            kit.add_rect(page, LEFT + WIDTH - 0.3, top + step / 2 - 0.08, 0.16, 0.16, kit.TEAL)
+        kit.add_text(page, LEFT, top, WIDTH - 0.7, step, line, 24, name=f"bullet {i + 1}", middle=True)
+        if i:
+            kit.add_rect(page, LEFT, top, WIDTH, 0.015, kit.MUTED)
+
+
+FLOW_WIDTH = 6.2
+NODE_WIDTH = {1: 2.6, 2: 2.1, 3: 1.8}
+ROLE_LABELS = {"model": "המודל מחליט", "code": "הקוד שלנו", "tool": "כלי או רכיב", "io": "קלט, פלט"}
+
+
+def _bullets_with_flow(page, spec):
+    """The mechanism on the right, and a diagram of it on the left."""
+    left, width = LEFT + FLOW_WIDTH + 0.35, WIDTH - FLOW_WIDTH - 0.35
+    step, accent = min((BOTTOM - TOP) / len(spec.bullets), 1.4), _accent(spec)
+    top = TOP + (BOTTOM - TOP - step * len(spec.bullets)) / 2
+    for i, line in enumerate(spec.bullets):
+        y = top + i * step
+        kit.add_rect(page, LEFT + WIDTH - 0.07, y + 0.12, 0.07, step - 0.24, accent)
+        kit.add_text(page, left, y, width - 0.15, step, line, 20, name=f"bullet {i + 1}", middle=True)
+    _flow(page, spec.flow, accent)
+
+
+def _flow(page, flow, accent):
+    legend, height, pad = 0.55, 0.62, 0.2
+    panel = kit.add_rect(page, LEFT, TOP, FLOW_WIDTH, BOTTOM - TOP, kit.CODE_BG)
+    labels = {node.id: node.label for row in flow.rows for node in row}
+    panel._element.nvSpPr.cNvPr.set("descr", "; ".join(  # Alternative text for screen readers.
+        f"{labels[e.source]} {'<->' if e.two_way else '->'} {labels[e.target]}" + (f" ({e.label})" if e.label else "")
+        for e in flow.edges))
+    styles = {"model": (accent, None, kit.WHITE), "code": (kit.NAVY, None, kit.WHITE),
+              "tool": (kit.WHITE, accent, kit.INK), "io": (kit.WHITE, kit.GRAY, kit.INK)}
+
+    def label(role, *box, text, size, name):
+        fill, line, color = styles[role]
+        kind = MSO_SHAPE.ROUNDED_RECTANGLE if role == "io" else MSO_SHAPE.RECTANGLE
+        return kit.add_label(page, kind, *box, text, size, color, fill=fill, line=line, name=name)
+
+    room = BOTTOM - TOP - legend
+    pitch = min(room / len(flow.rows), 1.7)
+    first = TOP + (room - pitch * len(flow.rows)) / 2 + (pitch - height) / 2
+    shapes = {}
+    for r, row in enumerate(flow.rows):
+        width = NODE_WIDTH[len(row)]
+        spread = (FLOW_WIDTH - 2 * pad - width) / max(1, len(row) - 1)
+        for c, node in enumerate(row):  # The first node is on the right.
+            left = LEFT + (FLOW_WIDTH - width) / 2 if len(row) == 1 else LEFT + FLOW_WIDTH - pad - width - c * spread
+            shapes[node.id] = label(node.role, left, first + r * pitch, width, height, text=node.label, size=16,
+                                    name=f"node {node.id}")
+    row_of = {node.id: r for r, row in enumerate(flow.rows) for node in row}
+    for edge in flow.edges:
+        source, target = shapes[edge.source], shapes[edge.target]
+        beside = row_of[edge.source] == row_of[edge.target]
+        kit.connect(page, source, target, beside=beside, two_way=edge.two_way)
+        if edge.label:
+            x = (source.left + source.width / 2 + target.left + target.width / 2) / 2 / EMU_PER_INCH
+            y = (source.top + target.top + source.height) / 2 / EMU_PER_INCH
+            # Beside: above the arrow, in the gap between the nodes. Below: on the arrow itself.
+            box = kit.add_text(page, x - 0.8, y - (0.36 if beside else 0.17), 1.6, 0.34, edge.label, 14,
+                               color=kit.INK, name=f"edge {edge.source} {edge.target}", middle=True, center=True)
+            box.text_frame.margin_top = box.text_frame.margin_bottom = 0
+            box.text_frame.margin_left = box.text_frame.margin_right = 0
+            if not beside:
+                fit = min(1.6, len(edge.label) * 14 * 0.56 / 72 + 0.12)  # Hide only the line behind the text.
+                box.left, box.width = kit.Inches(x - fit / 2), kit.Inches(fit)
+                box.fill.solid()
+                box.fill.fore_color.rgb = kit.CODE_BG
+
+    roles = [role for role in ROLE_LABELS if any(n.role == role for row in flow.rows for n in row)]
+    right = LEFT + FLOW_WIDTH - pad
+    for role in roles:
+        width = 0.22 + 0.2 + len(ROLE_LABELS[role]) * 14 * 0.53 / 72
+        fill, line, _ = styles[role]
+        kit.add_shape(page, MSO_SHAPE.RECTANGLE, right - 0.2, BOTTOM - 0.37, 0.2, 0.2, fill, line=line)
+        kit.add_text(page, right - width, BOTTOM - 0.45, width - 0.22, 0.36, ROLE_LABELS[role], 14, color=kit.GRAY,
+                     name=f"legend {role}", middle=True)
+        right -= width + 0.08
 
 
 def _code(page, spec, sources):
-    label = 1.75
-    kit.add_code(page, LEFT, TOP - 0.05, WIDTH, 3.85, spec.code.strip("\n"))
+    label, accent, code = 1.75, _accent(spec), spec.code.strip("\n")
+    size = 18 if code.count("\n") < 12 else 16
+    kit.add_code(page, LEFT, TOP, WIDTH, 3.85, code, size, highlight=spec.highlight, accent=accent)
 
     def row(top, height, title, value, name):
-        kit.add_text(page, LEFT + WIDTH - label, top, label, height, title, 16, color=kit.TEAL, bold=True,
+        kit.add_text(page, LEFT + WIDTH - label, top, label, height, title, 16, color=accent, bold=True,
                      name=f"{name} label", middle=True)
-        lines = value.strip("\n").split("\n")
+        value = value.strip("\n")
         if re.search("[א-ת]", value):
             kit.add_rect(page, LEFT, top, WIDTH - label, height, kit.CODE_BG)
-            kit.add_text(page, LEFT, top, WIDTH - label, height, lines, 16, name=name, middle=True, tight=True)
+            kit.add_text(page, LEFT, top, WIDTH - label, height, value.split("\n"), 16, name=name, middle=True, tight=True)
         else:
-            kit.add_code(page, LEFT, top, WIDTH - label, height, value.strip("\n"), 14, name=f"code {name}")
+            kit.add_code(page, LEFT, top, WIDTH - label, height, value, 14, name=f"code {name}", python=False, middle=True)
 
-    row(5.3, 0.4, "קלט", spec.input, "input")
-    row(5.8, 0.95, OUTPUT_LABELS[spec.output_kind], spec.expected_output, "output")
+    row(5.4, 0.42, "קלט", spec.input, "input")
+    row(5.92, 0.93, OUTPUT_LABELS[spec.output_kind], spec.expected_output, "output")
 
 
 def _result(page, spec, sources):
-    gap = 0.25
-    width, height = (WIDTH - gap) / 2, (BOTTOM - TOP - gap) / 2
-    for i, (field, label) in enumerate(RESULT_LABELS):
-        left = LEFT + (1 - i % 2) * (width + gap)  # The first card is on the right.
-        top = TOP + (i // 2) * (height + gap)
-        kit.add_rect(page, left, top, width, height, kit.CODE_BG)
-        kit.add_rect(page, left, top, width, 0.06, kit.TEAL)
-        kit.add_text(page, left, top + 0.15, width, 0.45, label, 18, color=kit.TEAL, bold=True, name=f"{field} label")
-        kit.add_text(page, left, top + 0.65, width, height - 0.75, getattr(spec, field), 20, name=field)
+    """The outcome across the slide, and three cards below it."""
+    accent, gap, banner = _accent(spec), 0.25, 1.85
+    kit.add_rect(page, LEFT, TOP, WIDTH, banner, kit.tint(accent, 0.88))
+    kit.add_rect(page, LEFT + WIDTH - 0.1, TOP, 0.1, banner, accent)
+    (field, label), *cards = RESULT_LABELS
+    kit.add_text(page, LEFT, TOP + 0.1, WIDTH - 0.2, 0.42, label, 18, color=accent, bold=True, name=f"{field} label")
+    kit.add_text(page, LEFT, TOP + 0.5, WIDTH - 0.2, banner - 0.6, spec.outcome,
+                 26 if len(spec.outcome) <= 105 else 22, name=field)
+    size = 24 if max(len(getattr(spec, name)) for name, _ in cards) <= 80 else 20  # Short text is shown larger.
+    width, top = (WIDTH - 2 * gap) / 3, TOP + banner + gap
+    for i, (field, label) in enumerate(cards):
+        left = LEFT + (2 - i) * (width + gap)  # The first card is on the right.
+        kit.add_rect(page, left, top, width, BOTTOM - top, kit.CODE_BG)
+        kit.add_rect(page, left, top, width, 0.07, accent)
+        kit.add_text(page, left, top + 0.17, width, 0.45, label, 18, color=accent, bold=True, name=f"{field} label")
+        kit.add_text(page, left, top + 0.65, width, BOTTOM - top - 0.7, getattr(spec, field), size, name=field)
 
 
 def _table(page, spec, sources):
     height = min(0.88 * len(spec.rows), BOTTOM - TOP)
-    kit.add_table(page, LEFT, TOP, WIDTH, height, spec.rows, 18 if len(spec.rows[0]) < 4 else 16)
+    kit.add_table(page, LEFT, TOP, WIDTH, height, spec.rows, 18 if len(spec.rows[0]) < 4 else 16, accent=kit.TEAL)
 
 
 def _diagram(page, spec, sources):
+    # Four steps in the opening are the four levels, so they get the level colors.
+    colors = kit.LEVEL_COLORS if spec.topic == "opening" and len(spec.steps) == 4 else [kit.NAVY] * len(spec.steps)
     columns, gap, height = (4, 0.5, 2.1) if len(spec.steps) == 4 else (3, 0.65, 2.1)
     width = (WIDTH - gap * (columns - 1)) / columns
     rows = -(-len(spec.steps) // columns)
@@ -90,9 +199,11 @@ def _diagram(page, spec, sources):
         left = LEFT + (columns - 1 - column) * (width + gap)  # Steps run right to left.
         top = first_top + (i // columns) * (height + 0.6)
         kit.add_rect(page, left, top, width, height, kit.CODE_BG)
-        kit.add_rect(page, left, top, width, 0.8, kit.NAVY)
-        kit.add_text(page, left, top, width, 0.8, f"{i + 1}. {step.label}", 18, color=kit.WHITE, bold=True,
+        kit.add_rect(page, left, top, width, 0.8, colors[i])
+        kit.add_text(page, left, top, width, 0.8, step.label, 18, color=kit.WHITE, bold=True,
                      name=f"step {i + 1}", middle=True)
+        kit.add_label(page, MSO_SHAPE.OVAL, left + width - 0.36, top - 0.26, 0.48, 0.48, str(i + 1), 16, colors[i],
+                      fill=kit.WHITE, line=colors[i], name=f"number {i + 1}")
         kit.add_text(page, left, top + 0.85, width, height - 0.9, step.detail, 18, name=f"detail {i + 1}")
         if column < columns - 1 and i < len(spec.steps) - 1:
             kit.add_arrow_left(page, left - gap + 0.08, top + height / 2 - 0.18, gap - 0.16, 0.36)
@@ -118,26 +229,28 @@ TEMPLATES = {"title": _title, "bullets": _bullets, "code": _code, "result": _res
 
 def add_slide(prs, spec, number, used_sources):
     """Add one slide to an existing presentation. Never creates or saves a file."""
-    page = prs.slides.add_slide(prs.slide_layouts[6])
+    page = kit.add_page(prs, kit.COVER if spec.kind == "title" else kit.CONTENT)
     page._element.cSld.set("name", spec.id)
+    kit.add_title(page, spec.title, 42 if spec.kind == "title" else 30)
     if spec.kind != "title":
-        kit.add_title(page, spec.title)
+        _level_strip(page, spec)
     TEMPLATES[spec.kind](page, spec, used_sources)
     if spec.kind != "title":
         numbers = [i for i, s in enumerate(used_sources, 1) if s["id"] in spec.source_ids]
-        kit.add_text(page, LEFT + 4, 6.98, WIDTH - 4, 0.35,
-                     f"{TOPIC_LABELS[spec.topic]}  |  מקורות: {', '.join(map(str, numbers))}", 12, name="footer")
-        kit.add_text(page, LEFT, 6.95, 0.6, 0.4, str(number), 16, name="page number")
+        kit.add_text(page, LEFT + 3, 6.95, WIDTH - 3, 0.4,
+                     f"{TOPIC_LABELS[spec.topic]}  |  מקורות: {', '.join(map(str, numbers))}", 14, color=kit.GRAY,
+                     name="footer")
+        kit.write_page_number(page, LEFT, 6.93, 0.55, 0.42, number)
     if spec.notes:
         kit.write_notes(page, spec.notes)
     return page
 
 
-def build_presentation(slides, sources):
+def build_presentation(slides, sources, title=""):
     """Create a single Presentation that holds every slide."""
     cited = {source_id for spec in slides for source_id in spec.source_ids}
     used = [source for source in sources if source["id"] in cited]
-    prs = kit.new_presentation()
+    prs = kit.new_presentation(title)
     for number, spec in enumerate(slides, 1):
         add_slide(prs, spec, number, used)
     return prs
@@ -213,7 +326,7 @@ def build_file(spec_path, output_name, workspace=WORKSPACE):
         return _report("failed", issues)
 
     slides, _ = check_schema(outline["slides"])
-    build_presentation(slides, sources).save(target)
+    build_presentation(slides, sources, outline["title"]).save(target)
     # The outline may be edited later, so keep the exact spec next to its deck.
     target.with_suffix(".spec.json").write_text(json.dumps(outline, ensure_ascii=False, indent=2), "utf-8")
 

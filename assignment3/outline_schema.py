@@ -28,6 +28,11 @@ MAX_CODE_LINES, MAX_CODE_WIDTH = 14, 78
 MAX_OUTPUT_LINES, MAX_OUTPUT_WIDTH = 3, 85
 MAX_CELL, MAX_LABEL, MAX_DETAIL, MAX_SOURCES_NOTE = 45, 24, 45, 100
 MIN_NOTES, MAX_NOTES = 20, 60
+MAX_HIGHLIGHT = 3
+# A flow diagram shares its slide with the bullets, so both are shorter there.
+MAX_FLOW_BULLETS, MAX_FLOW_BULLET = 4, 75
+MAX_FLOW_ROWS, MAX_EDGE = 4, 14
+NODE_LABEL = {1: 18, 2: 15, 3: 13}  # Nodes in the row: longest label.
 
 LEVELS = ("building_blocks", "orchestration", "agent", "harness")
 LEVEL_KINDS = ("bullets", "code", "result")
@@ -99,14 +104,79 @@ class TitleSlide(SlideBase):
     subtitle: text(MAX_SUBTITLE)
 
 
+Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=40)]
+
+
+class Node(Strict):
+    id: Slug
+    label: text(max(NODE_LABEL.values()))
+    role: Literal["model", "code", "tool", "io"]
+
+
+class Edge(Strict):
+    source: str
+    target: str
+    label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=MAX_EDGE)] = ""
+    two_way: bool = False
+
+
+class Flow(Strict):
+    """A diagram as rows of nodes. Edges go one row down, or to the next node in the same row."""
+
+    rows: list[Annotated[list[Node], Field(min_length=1, max_length=3)]] = Field(
+        min_length=2, max_length=MAX_FLOW_ROWS)
+    edges: list[Edge] = Field(min_length=1, max_length=8)
+
+    @model_validator(mode="after")
+    def drawable(self):
+        place = {}
+        for r, row in enumerate(self.rows):
+            for c, node in enumerate(row):
+                if node.id in place:
+                    raise ValueError(f"node id '{node.id}' is used twice")
+                if len(node.label) > NODE_LABEL[len(row)]:
+                    raise ValueError(f"node label '{node.label}' is longer than {NODE_LABEL[len(row)]} characters, "
+                                     f"the maximum in a row of {len(row)}")
+                place[node.id] = r, c
+        pairs = set()
+        for edge in self.edges:
+            name = f"edge {edge.source} -> {edge.target}"
+            for end in (edge.source, edge.target):
+                if end not in place:
+                    raise ValueError(f"{name}: there is no node '{end}'")
+            pair = frozenset((edge.source, edge.target))
+            if pair in pairs:
+                raise ValueError(f"{name}: this pair is already connected; use two_way for both directions")
+            pairs.add(pair)
+            (r1, c1), (r2, c2) = place[edge.source], place[edge.target]
+            if (r2 - r1, c2 - c1) != (0, 1) and r2 - r1 != 1:
+                raise ValueError(f"{name}: an edge must go one row down or to the next node in the same row")
+            if edge.label and max(len(self.rows[r1]), len(self.rows[r2])) == 3:
+                raise ValueError(f"{name}: there is no room for an edge label next to a row of 3 nodes")
+        if alone := sorted(set(place) - set().union(*pairs)):
+            raise ValueError(f"nodes without an edge: {', '.join(alone)}")
+        return self
+
+
 class BulletsSlide(SlideBase):
     kind: Literal["bullets"]
     bullets: list[text(MAX_BULLET)] = Field(min_length=2, max_length=5)
+    flow: Flow | None = None
+
+    @model_validator(mode="after")
+    def room_for_flow(self):
+        if self.flow:
+            if len(self.bullets) > MAX_FLOW_BULLETS:
+                raise ValueError(f"next to a flow there is room for {MAX_FLOW_BULLETS} bullets, not {len(self.bullets)}")
+            if (longest := max(map(len, self.bullets))) > MAX_FLOW_BULLET:
+                raise ValueError(f"next to a flow a bullet has at most {MAX_FLOW_BULLET} characters, not {longest}")
+        return self
 
 
 class CodeSlide(SlideBase):
     kind: Literal["code"]
     code: Annotated[str, StringConstraints(min_length=1)]
+    highlight: list[int] = Field(min_length=1, max_length=MAX_HIGHLIGHT)
     depends_on: list[str]
     input: text(MAX_OUTPUT_WIDTH)
     expected_output: Annotated[str, StringConstraints(min_length=1)]
@@ -124,6 +194,10 @@ class CodeSlide(SlideBase):
             longest = max(map(len, rows))
             if longest > width:
                 raise ValueError(f"{name} has a line of {longest} characters, maximum is {width}")
+        rows = self.code.strip("\n").split("\n")
+        for number in self.highlight:
+            if not 1 <= number <= len(rows) or not rows[number - 1].strip():
+                raise ValueError(f"highlight {number} is not a line with code; the code has {len(rows)} lines")
         return self
 
 
@@ -236,6 +310,8 @@ def check_coverage(raw_slides, brief):
         for kind in LEVEL_KINDS:
             if kind not in kinds:
                 add(f"level '{level}' has no '{kind}' slide")
+        if "bullets" in kinds and not any(s.get("flow") for s in raw_slides if s.get("topic") == level):
+            add(f"level '{level}' has no 'flow' diagram on its 'bullets' slide")
         level_text = "\n".join(t for s in raw_slides if s.get("topic") == level for t in _strings(s))
         for name in LEVEL_API[level] if kinds else ():
             if name not in level_text:

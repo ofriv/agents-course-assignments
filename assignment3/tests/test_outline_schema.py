@@ -56,6 +56,37 @@ class OutlineTest(unittest.TestCase):
         self.by_id["goals"]["color"] = "red"
         self.assert_only("schema", "goals", "color")
 
+    def test_level_without_a_flow(self):
+        del self.by_id["agent-api"]["flow"]
+        self.assert_only("coverage", None, "level 'agent' has no 'flow'")
+
+    def test_flow_that_cannot_be_drawn(self):
+        def edge(source, target, **more):
+            return {"source": source, "target": target, **more}
+
+        flow = self.by_id["agent-api"]["flow"]
+        good = flow["edges"]
+        for edges, fragment in (
+            ([*good, edge("model", "nowhere")], "no node 'nowhere'"),
+            ([*good, edge("model", "code")], "already connected"),
+            ([good[0], edge("tool", "code")], "one row down"),
+            ([good[0]], "nodes without an edge: tool"),
+        ):
+            with self.subTest(fragment=fragment):
+                flow["edges"] = edges
+                self.assert_only("schema", "agent-api", fragment)
+        flow["edges"] = good
+        flow["rows"][1][1]["label"] = "x" * 16
+        self.assert_only("schema", "agent-api", "longer than 15")
+
+    def test_long_bullet_next_to_a_flow(self):
+        self.by_id["agent-api"]["bullets"][1] = "א" * 76
+        self.assert_only("schema", "agent-api", "at most 75")
+
+    def test_highlight_must_point_at_code(self):
+        self.by_id["agent-code"]["highlight"] = [2]
+        self.assert_only("schema", "agent-code", "highlight 2")
+
     def test_missing_level(self):
         self.outline["slides"] = [s for s in self.outline["slides"] if s["topic"] != "agent"]
         self.assertTrue(any("level 'agent' has 0 content slides" in m for _, _, m in self.issues()))
@@ -110,7 +141,9 @@ class OutlineTest(unittest.TestCase):
             self.assert_only("code", "building-blocks-code", name)
 
     def test_contract_example_is_valid(self):
-        example = json.loads(re.search(r"```json\n(.+?)```", CONTRACT, re.S).group(1))
+        example = json.loads(re.findall(r"```json\n(.+?)```", CONTRACT, re.S)[1])
+        flow = json.loads(re.findall(r"```json\n(.+?)```", CONTRACT, re.S)[0])
+        schema.Flow.model_validate(flow)
         slides, issues = schema.check_schema([example])
         self.assertEqual(issues + schema.check_integrity(slides, self.brief, self.sources)
                          + schema.check_code(slides), [])
@@ -121,7 +154,11 @@ class OutlineTest(unittest.TestCase):
                        f"עד {s.MAX_CODE_LINES} שורות, עד {s.MAX_CODE_WIDTH} תווים",
                        f"עד {s.MAX_OUTPUT_LINES} שורות, עד {s.MAX_OUTPUT_WIDTH} תווים",
                        f"עד {s.MAX_RESULT} תווים", f"עד {s.MAX_CELL} תווים בתא", f"עד {s.MAX_LABEL} תווים",
-                       f"עד {s.MAX_SOURCES_NOTE} תווים", f"{s.MIN_NOTES}-{s.MAX_NOTES} מילים",
+                       f"עד {s.MAX_SOURCES_NOTE} תווים",
+                       f"עד {s.MAX_FLOW_BULLETS} שורות, עד {s.MAX_FLOW_BULLET} תווים", f"2-{s.MAX_FLOW_ROWS} שורות",
+                       f"עד {s.NODE_LABEL[1]} תווים לצומת יחיד בשורה, עד {s.NODE_LABEL[2]} בשורה של שניים, "
+                       f"עד {s.NODE_LABEL[3]} בשורה של שלושה", f"`label` עד {s.MAX_EDGE} תווים",
+                       f"1-{s.MAX_HIGHLIGHT} מספרי שורות", f"{s.MIN_NOTES}-{s.MAX_NOTES} מילים",
                        *(f"`{module}`" for module in s.SAFE_IMPORTS)):
             self.assertIn(phrase, CONTRACT)
 

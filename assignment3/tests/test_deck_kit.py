@@ -22,7 +22,7 @@ def build_sample(path):
     prs = kit.new_presentation()
 
     def page(title):
-        slide = prs.slides.add_slide(prs.slide_layouts[6])
+        slide = kit.add_page(prs)
         kit.add_title(slide, title)
         return slide
 
@@ -66,6 +66,12 @@ class DeckKitTest(unittest.TestCase):
         for p in frame.paragraphs:
             self.assertEqual((p._p.pPr.get("rtl"), p._p.pPr.get("algn")), ("0", "l"))
             self.assertTrue(all(r.font.name == kit.CODE_FONT for r in p.runs))
+
+    def test_code_is_colored_by_token(self):
+        runs = [r for p in self.shape(1, "code").text_frame.paragraphs for r in p.runs]
+        color = {r.text: r.font.color.rgb for r in runs}
+        self.assertEqual(color["return"], kit.CODE_COLORS["keyword"])
+        self.assertEqual(color['"AI101"'], kit.CODE_COLORS["string"])
 
     def test_first_table_column_is_rightmost(self):
         header = [cell.text for cell in self.shape(2, "table").table.rows[0].cells]

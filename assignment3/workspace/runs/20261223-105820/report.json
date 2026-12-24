@@ -1,0 +1,86 @@
+{
+  "run_id": "20261223-105820",
+  "status": "error",
+  "stopped_by": "error",
+  "error": "BadRequestError: Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'messages.5.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation. Remove the block, or set `thinking.block_binding.prefix_mismatch_behavior` to \"drop_block\". That setting requires the `thinking-binding-controls-2026-08-01` value in the `anthropic-beta` header. Content before this block differs from when it was created, first at `messages.2.content.0`.'}, 'reques",
+  "model": "claude-sonnet-5-6",
+  "limits": {
+    "repair_rounds": 2,
+    "model_calls_per_round": 30,
+    "model_calls_total": 60,
+    "validate_outline_per_round": 3,
+    "build_deck_per_round": 1,
+    "seconds_total": 1800
+  },
+  "deck": null,
+  "evidence": {
+    "skill_read": true,
+    "outline_written": true,
+    "build_deck_ok": false
+  },
+  "remaining_issues": [
+    {
+      "check": "file",
+      "slide_id": null,
+      "message": "four_levels_r1.pptx was not created"
+    }
+  ],
+  "model_calls": 8,
+  "evaluator_model_calls": 0,
+  "tokens": {
+    "input_tokens": 207001,
+    "output_tokens": 14666,
+    "cache_read": 172712
+  },
+  "seconds": 88,
+  "rounds": [
+    {
+      "round": 0,
+      "kind": "initial",
+      "issues_to_fix": [],
+      "slides_changed": null,
+      "result": "failed",
+      "issues": [
+        {
+          "check": "layout",
+          "slide_id": "blocks-mechanism",
+          "message": "'legend model' needs about 41pt of height but has 26pt; shorten or split the text"
+        },
+        {
+          "check": "layout",
+          "slide_id": "blocks-mechanism",
+          "message": "'legend tool' needs about 41pt of height but has 26pt; shorten or split the text"
+        }
+      ]
+    },
+    {
+      "round": 1,
+      "kind": "repair",
+      "issues_to_fix": [
+        {
+          "check": "layout",
+          "slide_id": "blocks-mechanism",
+          "message": "'legend model' needs about 41pt of height but has 26pt; shorten or split the text"
+        },
+        {
+          "check": "layout",
+          "slide_id": "blocks-mechanism",
+          "message": "'legend tool' needs about 41pt of height but has 26pt; shorten or split the text"
+        }
+      ],
+      "slides_changed": {
+        "added": [],
+        "removed": [],
+        "edited": []
+      },
+      "result": "failed",
+      "issues": [
+        {
+          "check": "file",
+          "slide_id": null,
+          "message": "four_levels_r1.pptx was not created"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "round": 1,
+  "kind": "repair",
+  "issues_to_fix": [
+    {
+      "check": "layout",
+      "slide_id": "blocks-mechanism",
+      "message": "'legend model' needs about 41pt of height but has 26pt; shorten or split the text"
+    },
+    {
+      "check": "layout",
+      "slide_id": "blocks-mechanism",
+      "message": "'legend tool' needs about 41pt of height but has 26pt; shorten or split the text"
+    }
+  ],
+  "slides_changed": {
+    "added": [],
+    "removed": [],
+    "edited": []
+  },
+  "result": "failed",
+  "issues": [
+    {
+      "check": "file",
+      "slide_id": null,
+      "message": "four_levels_r1.pptx was not created"
+    }
+  ]
+}

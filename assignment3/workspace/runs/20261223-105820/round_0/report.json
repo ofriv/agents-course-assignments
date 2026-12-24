@@ -1,0 +1,19 @@
+{
+  "round": 0,
+  "kind": "initial",
+  "issues_to_fix": [],
+  "slides_changed": null,
+  "result": "failed",
+  "issues": [
+    {
+      "check": "layout",
+      "slide_id": "blocks-mechanism",
+      "message": "'legend model' needs about 41pt of height but has 26pt; shorten or split the text"
+    },
+    {
+      "check": "layout",
+      "slide_id": "blocks-mechanism",
+      "message": "'legend tool' needs about 41pt of height but has 26pt; shorten or split the text"
+    }
+  ]
+}

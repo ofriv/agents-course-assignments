@@ -45,7 +45,7 @@
       {
         "check": "path",
         "slide_id": null,
-        "message": "output_name must be a plain file name ending in .pptx: '/private/var/folders/6z/47q0mbtx08n5kdvvn4l9t5mc0000gn/T/tmp2bjy56bc/escaped_deck_demo.pptx'"
+        "message": "output_name must be a plain file name ending in .pptx: '/private/var/folders/6z/47q0mbtx08n5kdvvn4l9t5mc0000gn/T/tmpn7su1pdk/escaped_deck_demo.pptx'"
       }
     ],
     "files_created": [],
@@ -64,7 +64,7 @@
       {
         "check": "layout",
         "slide_id": "goals",
-        "message": "'bullet 2' needs about 218pt of height but has 81pt; shorten or split the text"
+        "message": "'bullet 2' needs about 266pt of height but has 90pt; shorten or split the text"
       }
     ],
     "files_created": [
