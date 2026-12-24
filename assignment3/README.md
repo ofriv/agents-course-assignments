@@ -5,6 +5,8 @@
     brief.json -> Deep Agent (קורא SKILL.md) -> outline.json -> validate_outline -> build_deck
                -> בדיקת הקובץ -> עד 2 סבבי תיקון -> סטטוס סופי ודוחות
 
+**גרסת ההגשה:** התג `assignment-3-v2`. התג `assignment-3` מסמן גרסה קודמת ונשאר ללא שינוי; ההבדלים מתועדים ב-[changes.md](changes.md).
+
 ## מה לפתוח קודם
 
 | קובץ | מה יש בו |
